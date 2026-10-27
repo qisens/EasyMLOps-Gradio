@@ -1,10 +1,12 @@
 # core/config.py
 import os
+import sys
 
 # =============================
 # Project root (repo root)
 # =============================
-PROJECT_ROOT = os.path.abspath("./test_yolo_project")
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = os.environ.get("PROJECT_ROOT", os.path.join(_REPO_ROOT, "test_yolo_project"))
 
 # =============================
 # Workspace / Examples (repo-relative)
@@ -17,18 +19,16 @@ EXAMPLES_ROOT = os.path.join(PROJECT_ROOT, "examples")
 # - can override by env var (useful on server)
 EXPLORER_ROOT = os.environ.get("EXPLORER_ROOT", PROJECT_ROOT)
 
-# Inference results (runtime output; should be gitignored)
-INF_RESULTS_ROOT = os.environ.get(
-    "INF_RESULTS_ROOT",
-    os.path.join(PROJECT_ROOT, "inf_results"),
-)
 
 #tab2
 UPLOAD_NEWDATASET_ROOT = os.path.join(PROJECT_ROOT, "tab2_datasets")
 
 # tab3
 UPLOAD_TRAINING_INFO_DIR = os.path.join(PROJECT_ROOT, "tab3_training_info")
-YOLO_CLI = "/home/qisens/miniconda3/envs/easymlops_AHJ/bin/yolo"    # YOLO 가상환경 경로로 바꿔주기
+#YOLO CLI executable.
+# - set env YOLO_CLI to the full path of 'yolo in your venv/conda env
+# - or activate that env before launching (then 'yolo' is found on PATH)
+YOLO_CLI = os.environ.get("YOLO_CLI", os.path.join(os.path.dirname(sys.executable), "yolo"))
 RUNS_DIR = os.path.join(PROJECT_ROOT, "runs")
 METRIC_COLUMNS = [
     "metrics/mAP50-95(B)", "metrics/mAP50(B)",
@@ -42,6 +42,23 @@ LOSS_COLUMNS = [
 ]
 
 # tab6
-INF_RESULTS_ROOT = os.path.join(PROJECT_ROOT, "tab6_inf_results")
+INF_RESULTS_ROOT = os.environ.get(
+    "INF_RESULTS_ROOT",
+    os.path.join(PROJECT_ROOT, "tab6_inf_results"),
+)
 LABELING_DEST_ROOT = os.path.join(PROJECT_ROOT, "tab6_datasets_for_labeling")
+
+# =============================
+#  Curation thresholds (F(x) selection)
+# - single source of truth: change here only
+# =============================
+THETA_CONF = 0.50   # reserved
+THETA_LOW = 0.30    # F(x)=1 if max conf of an image < THETA_LOW
+THETA_MIN = 0.25    # F(x)=1 if no detection has conf >= THETA_MIN
+
+# failure_list.csv output dir (contains company file names -> keep out of git)
+FAILURE_LIST_DIR = os.environ.get(
+    "FAILURE_LIST_DIR",
+    os.path.join(PROJECT_ROOT, "failure_lists"),
+)
 
