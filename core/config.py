@@ -59,6 +59,6 @@ THETA_MIN = 0.25    # F(x)=1 if no detection has conf >= THETA_MIN
 # failure_list.csv output dir (contains company file names -> keep out of git)
 FAILURE_LIST_DIR = os.environ.get(
     "FAILURE_LIST_DIR",
-    os.path.join(PROJECT_ROOT, "failure_lists"),
+    os.path.join(PROJECT_ROOT, "tab6_failure_lists"),
 )
 
