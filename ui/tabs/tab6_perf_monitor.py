@@ -7,14 +7,17 @@ import matplotlib.pyplot as plt
 import gradio as gr
 import os
 import shutil
-from typing import List, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 import pandas as pd
 import zipfile
 import tempfile
 import time
 from pathlib import Path
 from core.inf_conf import collect_daily_confidence
-from core.config import LABELING_DEST_ROOT
+from core.config import LABELING_DEST_ROOT, FAILURE_LIST_DIR, THETA_LOW, THETA_MIN
+from core.curation import list_failure_images, failure_stems_by_date
+COPY_MODE_ALL = "날짜 전체"
+COPY_MODE_FAILURE = "저신뢰/미검출 이미지만"
 
 def plot_daily_trend(summary_df: pd.DataFrame):
     fig = plt.figure()
@@ -83,6 +86,7 @@ def copy_labeling_sources_for_dates(
     dest_root: str,
     prefix_with_date: bool = True,
     skip_existing: bool = True,
+    only_stems: Optional[Dict[str, Set[str]]] = None,
 ) -> Tuple[int, int, str]:
     """
     선택된 날짜들의 org_img / txt 파일을 dest_root/images, dest_root/txt 로 '복사(copy2)'한다.
@@ -115,6 +119,11 @@ def copy_labeling_sources_for_dates(
             src_path = os.path.join(src_dir, fn)
             if not os.path.isfile(src_path):
                 continue
+
+            #If only_stems is given, copy only the listed files for this date
+            if only_stems is not None:
+                if os.path.splitext(fn)[0] not in only_stems.get(date_str, set()):
+                    continue
 
             dst_name = f"{date_str}__{fn}" if prefix_with_date else fn
             dst_path = os.path.join(dst_dir, dst_name)
@@ -215,6 +224,12 @@ def build_perf_monitor_tab(default_root: str):
 
             mean_threshold = gr.Number(label="저성능 기준 (일자 mean conf ≤)", value=0.8)
 
+            copy_mode = gr.Radio(
+                choices=[COPY_MODE_ALL, COPY_MODE_FAILURE],
+                value=COPY_MODE_ALL,
+                label="복사 대상",
+            )
+
             low_dates = gr.CheckboxGroup(
                 choices=[],
                 value=[],
@@ -272,9 +287,33 @@ def build_perf_monitor_tab(default_root: str):
     )
 
     # ✅ 선택 날짜 복사
-    def _copy_selected_dates(inf_root_path, selected_dates, dest_root_path):
+    def _copy_selected_dates(inf_root_path, selected_dates, dest_root_path, mode):
         if not selected_dates:
             return "선택된 날짜가 없습니다."
+
+        only_stems = None
+        header = []
+
+        if mode == COPY_MODE_FAILURE:
+            csv_name = f"failure_list_{time.strftime('%Y%m%d_%H%M%S')}.csv"
+            csv_path = os.path.join(FAILURE_LIST_DIR, csv_name)
+            df = list_failure_images(
+                (inf_root_path or "").strip(),
+                selected_dates,
+                theta_low=THETA_LOW,
+                theta_min=THETA_MIN,
+                out_csv=csv_path,
+            )
+            if df.empty:
+                return (
+                    f"저신뢰/미검출 이미지가 없어 복사하지 않았습니다. "
+                    f"(theta_low={THETA_LOW}, theta_min={THETA_MIN})"
+                )
+            only_stems = failure_stems_by_date(df)
+            header = [
+                f"[선별] 저신뢰/미검출 기준: theta_low={THETA_LOW}, theta_min={THETA_MIN}, 대상 {len(df)}장",
+                f"[CSV] {csv_path}",
+            ]
 
         _, _, log = copy_labeling_sources_for_dates(
             inf_root=inf_root_path,
@@ -282,12 +321,13 @@ def build_perf_monitor_tab(default_root: str):
             dest_root=dest_root_path,
             prefix_with_date=True,
             skip_existing=True,
+            only_stems=only_stems,
         )
-        return log
+        return "\n".join(header + [log])
 
     btn_copy.click(
         fn=_copy_selected_dates,
-        inputs=[inf_root, low_dates, dest_root],
+        inputs=[inf_root, low_dates, dest_root, copy_mode],
         outputs=[copy_log],
     )
 
@@ -385,6 +425,7 @@ def build_perf_monitor_tab(default_root: str):
         "btn_select_low": btn_select_low,
         "btn_copy": btn_copy,
         "copy_log": copy_log,
+        "copy_mode": copy_mode,
     }
 
 def build_tab6_perf_monitor():
