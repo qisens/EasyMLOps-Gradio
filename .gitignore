@@ -60,3 +60,6 @@ __pycache__/
 test_yolo_project/tab6_failure_lists/*
 !test_yolo_project/tab6_failure_lists/.gitkeep
 failure_list*.csv
+
+test_yolo_project/tab5_gate/*
+!test_yolo_project/tab5_gate/.gitkeep

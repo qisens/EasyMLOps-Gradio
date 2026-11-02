@@ -53,12 +53,19 @@ LABELING_DEST_ROOT = os.path.join(PROJECT_ROOT, "tab6_datasets_for_labeling")
 # - single source of truth: change here only
 # =============================
 THETA_CONF = 0.50   # reserved
-THETA_LOW = 0.30    # F(x)=1 if max conf of an image < THETA_LOW
-THETA_MIN = 0.25    # F(x)=1 if no detection has conf >= THETA_MIN
+THETA_LOW  = 0.30    # F(x)=1 if max conf of an image < THETA_LOW
+THETA_MIN  = 0.25    # F(x)=1 if no detection has conf >= THETA_MIN
 
 # failure_list.csv output dir (contains company file names -> keep out of git)
 FAILURE_LIST_DIR = os.environ.get(
     "FAILURE_LIST_DIR",
     os.path.join(PROJECT_ROOT, "tab6_failure_lists"),
 )
+
+# gate (tab5): deployment gate between a new model and the deployed model
+# TEMPORARY: GATE_DELTA is a placeholder (draft value) until experiment B fixes it
+# from seed-to-seed spread of the initial model and evaluation-procedure variation.
+GATE_DELTA  = float(os.environ.get("GATE_DELTA", 0.015))
+GATE_DIR    = os.environ.get("GATE_DIR", os.path.join(PROJECT_ROOT, "tab5_gate"))
+GATE_DEVICE = os.environ.get("GATE_DEVICE", "0")
 
