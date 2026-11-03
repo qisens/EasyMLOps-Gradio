@@ -6,7 +6,7 @@ import pandas as pd
 from typing import Any, Dict, List, Tuple, Set, Optional
 from core.config import UPLOAD_NEWDATASET_ROOT
 from core.label_check import (
-    audit_dataset, check_label_file, find_excluded_stems, infer_nc,
+    audit_dataset, check_label_file, find_excluded_stems,
     EXCLUDE_STATUSES,
 )
 
@@ -113,7 +113,8 @@ def copy_existing_dataset_into_final(
     bad_skipped = 0
     bad_note = ""
     if exclude_bad:
-        nc_used = nc if nc is not None else infer_nc(existing_root)
+        # The class count must be given explicitly; it is never guessed from files here.
+        nc_used = nc
         if nc_used is None:
             bad_note = (
                 " | [WARN] 형식 오류 이미지를 제외하려면 '클래스 수'"
@@ -508,7 +509,8 @@ def split_new_dataset_by_selection_onelevel(
 
     rows = []
     copied_img = copied_lbl = missing_lbl = 0
-    nc_used = nc if nc is not None else infer_nc(final_out_root)
+    # The class count must be given explicitly; it is never guessed from files here.
+    nc_used = nc
     excluded = 0
     exclude_note = ""
     if exclude_bad and nc_used is None:
@@ -566,7 +568,6 @@ def split_new_dataset_by_selection_onelevel(
 
     # Label format audit: warning only, never blocks dataset creation.
     try:
-        nc_used = nc if nc is not None else infer_nc(final_out_root)
         if nc_used is None:
             msg += (
                 "\n - [WARN] 라벨 형식 검사를 건너뜀: '클래스 수'"

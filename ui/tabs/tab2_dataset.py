@@ -94,9 +94,20 @@ def build_tab2_dataset():
                     placeholder="예) dataset_20251231_v1",
                 )
 
+                nc_input = gr.Number(
+                    label="클래스 수 (분류할 물체 종류의 개수)",
+                    info="비워 두거나 0이면 라벨 형식 검사와 제외를 하지 않습니다. "
+                         "저장 폴더 생성 버튼을 누르기 전에 입력하세요.",
+                    value=None,
+                    precision=0,
+                )
+                exclude_bad_chk = gr.Checkbox(
+                    label="형식 오류 이미지 제외하고 생성",
+                    info="학습 때 어차피 제외되는 형식 오류(hard_bad) 이미지를 미리 빼고 만듭니다.",
+                    value=False,
+                )
+
                 create_out_btn = gr.Button("📁 신규 데이터셋 저장 폴더 생성/확인")
-
-
 
             with gr.Column(scale=3):
                 log_box = gr.Textbox(
@@ -180,8 +191,17 @@ def build_tab2_dataset():
 
         # 3) 신규 데이터셋 선택되면 (images/ 한 레벨) 이미지 목록 로드
 
+
+        def _nc_or_none(value):
+            """Return a positive int class count, or None if empty or 0."""
+            try:
+                n = int(value)
+            except (TypeError, ValueError):
+                return None
+            return n if n > 0 else None
+
         # 4) out_dataset_dir + dataset_name 으로 최종 저장 루트 생성
-        def _create_out(use, ex_root, out_root, name):
+        def _create_out(use, ex_root, out_root, name, nc_value, exclude_bad):
             # 1) 최종 저장 루트 생성 + 기본 구조 생성
             msg, final_root = ensure_out_dataset_root(out_root, name)
             if not final_root:
@@ -193,7 +213,9 @@ def build_tab2_dataset():
                     existing_root=ex_root,
                     final_root=final_root,
                     overwrite=True,
-                    exclude_names={"cache", "__cache__", ".cache", "raw"}  # 필요시 추가
+                    exclude_names={"cache", "__cache__", ".cache", "raw"},  # 필요시 추가
+                    exclude_bad=bool(exclude_bad),
+                    nc=_nc_or_none(nc_value),
                 )
                 msg = msg + "\n" + copy_msg
 
@@ -201,7 +223,7 @@ def build_tab2_dataset():
 
         create_out_btn.click(
             _create_out,
-            inputs=[use_existing, existing_dataset_dir, out_dataset_dir, dataset_name],
+            inputs=[use_existing, existing_dataset_dir, out_dataset_dir, dataset_name, nc_input, exclude_bad_chk],
             outputs=[log_box, final_out_root_state, out_root_view]
         )
 
@@ -296,5 +318,3 @@ def build_tab2_dataset():
             inputs=[new_list_box, new_dataset_dir, final_out_root_state],
             outputs=[log_box, split_result_df]
         )
-
-
