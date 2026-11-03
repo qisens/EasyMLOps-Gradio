@@ -11,13 +11,13 @@ import yaml
 from collections import Counter
 from pathlib import Path
 
-from core.config import LABEL_REPORT_DIR
+from core.config import LABEL_REPORT_DIR, LABEL_COORD_TOL
 
 STATUSES = ("clean", "empty", "degenerate", "hard_bad")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
 
-def check_label_file(path, nc):
+def check_label_file(path, nc, tol=None):
     """Classify one YOLO polygon label file.
 
     Returns one of STATUSES. Priority: hard_bad > degenerate > clean.
@@ -25,10 +25,11 @@ def check_label_file(path, nc):
       hard_bad   : any row with a non-numeric or non-finite token,
                    a non-integer or out-of-range class id,
                    an odd number of coordinates, or a coordinate
-                   outside [0, 1].
+                   outside [-tol, 1 + tol].
       degenerate : no hard_bad row, but some row has fewer than
                    3 points (6 coordinate values).
     """
+    tol = LABEL_COORD_TOL if tol is None else tol
     if not isinstance(nc, int) or nc <= 0:
         raise ValueError("nc must be a positive int")
     text = Path(path).read_text(encoding="utf-8")
@@ -49,7 +50,7 @@ def check_label_file(path, nc):
             hard = True
         elif (cls != int(cls) or cls < 0 or cls >= nc
               or len(vals) % 2 == 1
-              or (vals and (min(vals) < 0 or max(vals) > 1))):
+              or (vals and (min(vals) < -tol or max(vals) > 1 + tol))):
             hard = True
         elif len(vals) < 6:
             degenerate = True

@@ -68,6 +68,11 @@ LABEL_REPORT_DIR = os.environ.get(
     os.path.join(PROJECT_ROOT, "tab2_label_reports"),
 )
 
+# label check: coordinate tolerance outside [0, 1]
+# Matches the bound used by the installed Ultralytics label verification (0.01).
+LABEL_COORD_TOL = float(os.environ.get("LABEL_COORD_TOL", 0.01))
+
+
 # gate (tab5): deployment gate between a new model and the deployed model
 # TEMPORARY: GATE_DELTA is a placeholder (draft value) until experiment B fixes it
 # from seed-to-seed spread of the initial model and evaluation-procedure variation.
