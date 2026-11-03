@@ -5,7 +5,9 @@ import pandas as pd
 
 from typing import Any, Dict, List, Tuple, Set, Optional
 from core.config import UPLOAD_NEWDATASET_ROOT
-from core.label_check import audit_dataset, infer_nc
+from core.label_check import (
+    audit_dataset, check_label_file, infer_nc, EXCLUDE_STATUSES,
+)
 
 IMG_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")
 def _stem(path: str) -> str:
@@ -412,6 +414,7 @@ def split_new_dataset_by_selection_onelevel(
     selected_train_filenames: List[str],
     overwrite: bool = True,
     nc: Optional[int] = None,
+    exclude_bad: bool = False,
 ) -> Tuple[str, pd.DataFrame]:
     """
         [신규 데이터셋(one-level)을 최종(train/val)로 분할 복사]
@@ -473,6 +476,14 @@ def split_new_dataset_by_selection_onelevel(
 
     rows = []
     copied_img = copied_lbl = missing_lbl = 0
+    nc_used = nc if nc is not None else infer_nc(final_out_root)
+    excluded = 0
+    exclude_note = ""
+    if exclude_bad and nc_used is None:
+        exclude_note = (
+            "\n - [WARN] 형식 오류 이미지를 제외하려면 '클래스 수'"
+            "(분류할 물체 종류의 개수)를 입력해야 합니다. 제외하지 못했습니다."
+        )
 
     for img_fn, src_img in img_map.items():
         stem, _ = os.path.splitext(img_fn)
@@ -480,6 +491,13 @@ def split_new_dataset_by_selection_onelevel(
 
         dst_img = os.path.join(dst_img_train if split == "train" else dst_img_val, img_fn)
         dst_lbl = os.path.join(dst_lbl_train if split == "train" else dst_lbl_val, f"{stem}.txt")
+
+        lbl_path = lbl_map.get(stem)
+        if (exclude_bad and nc_used is not None and lbl_path
+                and os.path.isfile(lbl_path)
+                and check_label_file(lbl_path, nc_used) in EXCLUDE_STATUSES):
+            excluded += 1
+            continue
 
         # image copy
         if overwrite or (not os.path.exists(dst_img)):
@@ -510,11 +528,18 @@ def split_new_dataset_by_selection_onelevel(
         f" - train 체크 수: {len(selected_train)}"
     )
 
+    if excluded:
+        msg += f"\n - 형식 오류(hard_bad) 제외: {excluded}개 (복사하지 않음)"
+    msg += exclude_note
+
     # Label format audit: warning only, never blocks dataset creation.
     try:
         nc_used = nc if nc is not None else infer_nc(final_out_root)
         if nc_used is None:
-            msg += "\n - [WARN] label audit skipped: class count unknown"
+            msg += (
+                "\n - [WARN] 라벨 형식 검사를 건너뜀: '클래스 수'"
+                "(분류할 물체 종류의 개수)를 입력하면 검사합니다."
+            )
         else:
             audit = audit_dataset(final_out_root, nc_used)
             msg += (

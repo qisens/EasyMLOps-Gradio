@@ -15,6 +15,9 @@ from core.config import LABEL_REPORT_DIR, LABEL_COORD_TOL
 
 STATUSES = ("clean", "empty", "degenerate", "hard_bad")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
+# Statuses skipped when "exclude bad images" is on.
+# degenerate is kept: Ultralytics loads those files without error (verified on v5).
+EXCLUDE_STATUSES = ("hard_bad",)
 
 
 def check_label_file(path, nc, tol=None):
@@ -32,7 +35,10 @@ def check_label_file(path, nc, tol=None):
     tol = LABEL_COORD_TOL if tol is None else tol
     if not isinstance(nc, int) or nc <= 0:
         raise ValueError("nc must be a positive int")
-    text = Path(path).read_text(encoding="utf-8")
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return "hard_bad"
     rows = [line.split() for line in text.splitlines() if line.strip()]
     if not rows:
         return "empty"
