@@ -62,6 +62,12 @@ FAILURE_LIST_DIR = os.environ.get(
     os.path.join(PROJECT_ROOT, "tab6_failure_lists"),
 )
 
+# label_repot.csv output dir (contains company file names -> keep out of git)
+LABEL_REPORT_DIR = os.environ.get(
+    "LABEL_REPORT_DIR",
+    os.path.join(PROJECT_ROOT, "tab2_label_reports"),
+)
+
 # gate (tab5): deployment gate between a new model and the deployed model
 # TEMPORARY: GATE_DELTA is a placeholder (draft value) until experiment B fixes it
 # from seed-to-seed spread of the initial model and evaluation-procedure variation.

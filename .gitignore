@@ -56,10 +56,15 @@ __pycache__/
 .vscode/
 .gradio/
 
+test_yolo_project/tab2_label_reports/*
+!test_yolo_project/tab2_label_reports/.gitkeep
+label_report*.csv
+
+test_yolo_project/tab5_gate/*
+!test_yolo_project/tab5_gate/.gitkeep
+
 # Curation outputs (may contain company file names)
 test_yolo_project/tab6_failure_lists/*
 !test_yolo_project/tab6_failure_lists/.gitkeep
 failure_list*.csv
 
-test_yolo_project/tab5_gate/*
-!test_yolo_project/tab5_gate/.gitkeep

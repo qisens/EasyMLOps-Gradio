@@ -1,9 +1,11 @@
 import os
 import shutil
 import glob
-from typing import Any, Dict, List, Tuple, Set
 import pandas as pd
+
+from typing import Any, Dict, List, Tuple, Set, Optional
 from core.config import UPLOAD_NEWDATASET_ROOT
+from core.label_check import audit_dataset, infer_nc
 
 IMG_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")
 def _stem(path: str) -> str:
@@ -409,6 +411,7 @@ def split_new_dataset_by_selection_onelevel(
     final_out_root: str,
     selected_train_filenames: List[str],
     overwrite: bool = True,
+    nc: Optional[int] = None,
 ) -> Tuple[str, pd.DataFrame]:
     """
         [신규 데이터셋(one-level)을 최종(train/val)로 분할 복사]
@@ -506,6 +509,27 @@ def split_new_dataset_by_selection_onelevel(
         f" - 저장 루트: {final_out_root}\n"
         f" - train 체크 수: {len(selected_train)}"
     )
+
+    # Label format audit: warning only, never blocks dataset creation.
+    try:
+        nc_used = nc if nc is not None else infer_nc(final_out_root)
+        if nc_used is None:
+            msg += "\n - [WARN] label audit skipped: class count unknown"
+        else:
+            audit = audit_dataset(final_out_root, nc_used)
+            msg += (
+                f"\n - 라벨 형식 검사: clean {audit['clean']}, "
+                f"empty {audit['empty']}, degenerate {audit['degenerate']}, "
+                f"hard_bad {audit['hard_bad']}, 라벨 없음 {audit['missing_label']}"
+            )
+            if audit["hard_bad"]:
+                msg += (
+                    f"\n - [WARN] hard_bad {audit['hard_bad']}개: "
+                    "학습 시 일부 이미지가 제외될 수 있음 (label_report.csv 확인)"
+                )
+    except Exception as e:
+        msg += f"\n - [WARN] label audit failed: {type(e).__name__}"
+
     return msg, df
 
 # -----------------------------
