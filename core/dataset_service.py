@@ -6,7 +6,8 @@ import pandas as pd
 from typing import Any, Dict, List, Tuple, Set, Optional
 from core.config import UPLOAD_NEWDATASET_ROOT
 from core.label_check import (
-    audit_dataset, check_label_file, infer_nc, EXCLUDE_STATUSES,
+    audit_dataset, check_label_file, find_excluded_stems, infer_nc,
+    EXCLUDE_STATUSES,
 )
 
 IMG_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")
@@ -76,6 +77,8 @@ def copy_existing_dataset_into_final(
     final_root: str,
     overwrite: bool = True,
     exclude_names: Set[str] | None = None,
+    exclude_bad: bool = False,
+    nc: Optional[int] = None,
 ) -> str:
     """
         [기존 데이터셋 -> 최종 데이터셋 루트로 복사]
@@ -106,6 +109,19 @@ def copy_existing_dataset_into_final(
     copied_files = 0
     skipped = 0
 
+    bad_pairs = set()
+    bad_skipped = 0
+    bad_note = ""
+    if exclude_bad:
+        nc_used = nc if nc is not None else infer_nc(existing_root)
+        if nc_used is None:
+            bad_note = (
+                " | [WARN] 형식 오류 이미지를 제외하려면 '클래스 수'"
+                "(분류할 물체 종류의 개수)를 입력해야 합니다. 제외하지 못했습니다."
+            )
+        else:
+            bad_pairs = find_excluded_stems(existing_root, nc_used)
+
     for dirpath, dirnames, filenames in os.walk(existing_root):
         # 1) 제외 디렉토리 제거 (walk가 안 내려가게)
         dirnames[:] = [d for d in dirnames if d not in exclude_names]
@@ -120,6 +136,16 @@ def copy_existing_dataset_into_final(
                 skipped += 1
                 continue
 
+            parts = rel.split(os.sep)
+            if (bad_pairs and len(parts) == 2
+                    and (parts[1], _stem(fn)) in bad_pairs):
+                is_label = parts[0] == "labels" and fn.lower().endswith(".txt")
+                is_image = parts[0] == "images" and _is_img(fn)
+                if is_label or is_image:
+                    if is_label:
+                        bad_skipped += 1
+                    continue
+
             src = os.path.join(dirpath, fn)
             dst = os.path.join(dst_dir, fn)
 
@@ -130,7 +156,13 @@ def copy_existing_dataset_into_final(
             shutil.copy2(src, dst)
             copied_files += 1
 
-    return f"[OK] 기존 데이터셋 복사 완료: {copied_files} files (skipped {skipped}) | from={existing_root} -> to={final_root}"
+    note = ""
+    if exclude_bad and not bad_note:
+        note = f" | 형식 오류(hard_bad) 제외: {bad_skipped}개"
+    return (
+        f"[OK] 기존 데이터셋 복사 완료: {copied_files} files (skipped {skipped})"
+        f"{note}{bad_note} | from={existing_root} -> to={final_root}"
+    )
 
 def move_selected_pairs(
     selected_image_filenames: List[str],

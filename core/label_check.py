@@ -128,3 +128,21 @@ def infer_nc(root):
         count = len([line for line in lines if line.strip()])
         return count or None
     return None
+
+def find_excluded_stems(root, nc, statuses=EXCLUDE_STATUSES, tol=None):
+    """Return {(split, stem)} for label files that should be excluded.
+
+    Looks at <root>/labels/<split>/*.txt for every split folder and keeps
+    the files whose status is in `statuses`. The same (split, stem) pair
+    identifies the matching image under <root>/images/<split>/.
+    Returns an empty set when <root>/labels does not exist.
+    """
+    label_root = Path(root) / "labels"
+    found = set()
+    if not label_root.is_dir():
+        return found
+    for split_dir in sorted(p for p in label_root.iterdir() if p.is_dir()):
+        for path in sorted(split_dir.glob("*.txt")):
+            if check_label_file(path, nc, tol) in statuses:
+                found.add((split_dir.name, path.stem))
+    return found
