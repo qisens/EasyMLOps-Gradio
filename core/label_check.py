@@ -129,20 +129,24 @@ def infer_nc(root):
         return count or None
     return None
 
-def find_excluded_stems(root, nc, statuses=EXCLUDE_STATUSES, tol=None):
+def find_excluded_stems(root, nc, statuses=EXCLUDE_STATUSES, tol=None,
+                        splits=("train", "val")):
     """Return {(split, stem)} for label files that should be excluded.
 
-    Looks at <root>/labels/<split>/*.txt for every split folder and keeps
-    the files whose status is in `statuses`. The same (split, stem) pair
-    identifies the matching image under <root>/images/<split>/.
-    Returns an empty set when <root>/labels does not exist.
+    Looks at <root>/labels/<split>/*.txt for each name in `splits` only
+    (other folders under labels/, such as caches or confidence copies,
+    are ignored) and keeps the files whose status is in `statuses`.
+    The same (split, stem) pair identifies the matching image under
+    <root>/images/<split>/. Returns an empty set when <root>/labels
+    does not exist.
     """
     label_root = Path(root) / "labels"
     found = set()
-    if not label_root.is_dir():
-        return found
-    for split_dir in sorted(p for p in label_root.iterdir() if p.is_dir()):
+    for split in splits:
+        split_dir = label_root / split
+        if not split_dir.is_dir():
+            continue
         for path in sorted(split_dir.glob("*.txt")):
             if check_label_file(path, nc, tol) in statuses:
-                found.add((split_dir.name, path.stem))
+                found.add((split, path.stem))
     return found

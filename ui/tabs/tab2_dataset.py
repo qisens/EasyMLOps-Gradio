@@ -94,18 +94,19 @@ def build_tab2_dataset():
                     placeholder="예) dataset_20251231_v1",
                 )
 
-                nc_input = gr.Number(
-                    label="클래스 수 (분류할 물체 종류의 개수)",
-                    info="비워 두거나 0이면 라벨 형식 검사와 제외를 하지 않습니다. "
-                         "저장 폴더 생성 버튼을 누르기 전에 입력하세요.",
-                    value=None,
-                    precision=0,
-                )
-                exclude_bad_chk = gr.Checkbox(
-                    label="형식 오류 이미지 제외하고 생성",
-                    info="학습 때 어차피 제외되는 형식 오류(hard_bad) 이미지를 미리 빼고 만듭니다.",
-                    value=False,
-                )
+                with gr.Group(visible=True) as existing_copy_opts:
+                    gr.Markdown("**기존 데이터셋 복사 옵션**")
+                    nc_input = gr.Number(
+                        label="클래스 수 (분류할 물체 종류의 개수)",
+                        info="비워 두거나 0이면 라벨 형식 검사와 제외를 하지 않습니다.",
+                        value=None,
+                        precision=0,
+                    )
+                    exclude_bad_chk = gr.Checkbox(
+                        label="기존 데이터셋 복사 시 형식 오류 이미지 제외",
+                        info="형식 오류(hard_bad) 이미지를 복사하지 않습니다. 클래스 수가 필요합니다.",
+                        value=False,
+                    )
 
                 create_out_btn = gr.Button("📁 신규 데이터셋 저장 폴더 생성/확인")
 
@@ -151,6 +152,18 @@ def build_tab2_dataset():
                     title="최종 저장 경로",
                     value="왼쪽에서 저장 경로를 설정해 주세요.",
                 )
+                gr.Markdown("**신규 이미지 분할 복사 옵션**")
+                split_nc_input = gr.Number(
+                    label="클래스 수 (분류할 물체 종류의 개수)",
+                    info="비워 두거나 0이면 라벨 형식 검사와 제외를 하지 않습니다.",
+                    value=None,
+                    precision=0,
+                )
+                split_exclude_chk = gr.Checkbox(
+                    label="신규 이미지 복사 시 형식 오류 이미지 제외",
+                    info="형식 오류(hard_bad) 이미지를 복사하지 않습니다. 클래스 수가 필요합니다.",
+                    value=False,
+                )
 
                 split_btn = gr.Button("✅ 체크 기준으로 train/val 분할 복사 실행")
 
@@ -162,17 +175,19 @@ def build_tab2_dataset():
                 return (
                     gr.update(visible=False),  # hint 숨김
                     gr.update(visible=True),  # explorer 표시
+                    gr.update(visible=True),  # label-check options 표시
                 )
             else:
                 return (
                     gr.update(visible=True),  # hint 표시
                     gr.update(visible=False),  # explorer 숨김
+                    gr.update(visible=False),  # label-check options 숨김
                 )
 
         use_existing.change(
             _toggle_existing,
             inputs=use_existing,
-            outputs=[existing_hint, existing_dataset_dir]
+            outputs=[existing_hint, existing_dataset_dir, existing_copy_opts]
         )
 
         # 2) 기존 데이터셋 경로 설정되면 통계표 로드
@@ -304,17 +319,20 @@ def build_tab2_dataset():
         )
 
         # 6) 체크 기준 분할 복사 실행
-        def _split(selected_train, new_root, final_out_root):
+        def _split(selected_train, new_root, final_out_root, nc_value, exclude_bad):
             msg, df = split_new_dataset_by_selection_onelevel(
                 new_root=new_root,
                 final_out_root=final_out_root,
                 selected_train_filenames=selected_train,
                 overwrite=True,
+                nc=_nc_or_none(nc_value),
+                exclude_bad=bool(exclude_bad),
             )
             return msg, df
 
         split_btn.click(
             _split,
-            inputs=[new_list_box, new_dataset_dir, final_out_root_state],
+            inputs=[new_list_box, new_dataset_dir, final_out_root_state,
+                    split_nc_input, split_exclude_chk],
             outputs=[log_box, split_result_df]
         )
