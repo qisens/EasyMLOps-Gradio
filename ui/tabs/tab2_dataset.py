@@ -57,6 +57,7 @@ def build_tab2_dataset():
 
         with gr.Row():
             with gr.Column(scale=2):
+                gr.Markdown("### 1단계: 신규 데이터셋 저장 폴더 만들기")
                 with gr.Column():
                     with gr.Column():
                         use_existing = gr.Radio(
@@ -71,20 +72,20 @@ def build_tab2_dataset():
                         )
 
                         existing_dataset_dir = gr.FileExplorer(
-                            label="기존 데이터셋 경로 선택 (폴더)",
+                            label="[원본] 기존 데이터셋 경로 선택 (폴더)",
                             root_dir=PROJECT_ROOT,
                             file_count="single",
                             visible=True
                         )
 
                 new_dataset_dir = gr.FileExplorer(
-                    label="이번 데이터셋 경로 선택 (폴더) - (images/, labels/ 한 레벨)",
+                    label="[추가] 이번에 추가할 데이터셋 선택 (폴더) - (images/, labels/ 한 레벨)",
                     root_dir=PROJECT_ROOT,
                     file_count="single",
                 )
 
                 out_dataset_dir = gr.FileExplorer(
-                    label="신규 데이터셋 저장 상위 경로 선택 (폴더)",
+                    label="[결과] 신규 데이터셋 저장 상위 경로 선택 (폴더)",
                     root_dir=PROJECT_ROOT,
                     file_count="single",
                 )
@@ -120,6 +121,7 @@ def build_tab2_dataset():
 
                 existing_stats_df = gr.Dataframe(label="기존 데이터셋 통계", interactive=False)
 
+                gr.Markdown("### 2단계: 신규 이미지 선택 후 train/val 분할 복사")
                 gr.Markdown("⭐ 신규 이미지 목록 ⭐")
 
                 new_choices_state = gr.State([])
