@@ -80,3 +80,7 @@ GATE_DELTA  = float(os.environ.get("GATE_DELTA", 0.015))
 GATE_DIR    = os.environ.get("GATE_DIR", os.path.join(PROJECT_ROOT, "tab5_gate"))
 GATE_DEVICE = os.environ.get("GATE_DEVICE", "0")
 
+# ---- Training command defaults (core/yolo_train.py) ----
+DEFAULT_TRAIN_MODEL = os.environ.get("DEFAULT_TRAIN_MODEL", "yolov8n-seg.pt")
+TRAIN_SAVE_PERIOD = int(os.environ.get("TRAIN_SAVE_PERIOD", "10"))
+TRAIN_RUN_NAME = os.environ.get("TRAIN_RUN_NAME", "demo_exp")

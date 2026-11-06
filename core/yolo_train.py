@@ -1,10 +1,11 @@
 import os
 import threading
 import subprocess
-from core.epoch_eval import run_epoch_reports_in_weights_dir
 import re
 
-import re
+from core.epoch_eval import run_epoch_reports_in_weights_dir
+from core.config import DEFAULT_TRAIN_MODEL, TRAIN_RUN_NAME, TRAIN_SAVE_PERIOD
+
 ANSI_ESCAPE = re.compile(r"\x1B\[[0-?]*[ -/]*[@-~]")
 def strip_ansi(s: str) -> str:
     return ANSI_ESCAPE.sub("", s)
@@ -39,6 +40,58 @@ def normalize_path_from_explorer(val) -> str:
     if isinstance(val, str):
         return val
     return ""
+
+def build_train_cmd(task, data, model, imgsz, epochs, batch, lr0, device,
+                    seed=None, patience=None, name=TRAIN_RUN_NAME, project=None,
+                    yolo_cli="yolo", save_period=TRAIN_SAVE_PERIOD):
+    """Build the Ultralytics CLI argument list for one training run.
+
+    This function only builds the list. It does not start any process.
+    seed and patience are left out when None, so Ultralytics defaults apply.
+
+    Args:
+        task: "detect" or "segment".
+        data: Dataset yaml path (already resolved by the caller).
+        model: Initial weights path or model name (already resolved).
+        imgsz: Image size.
+        epochs: Number of epochs.
+        batch: Batch size.
+        lr0: Initial learning rate.
+        device: Device string such as "0" or "0,1".
+        seed: Random seed, or None to keep the Ultralytics default.
+        patience: Early-stopping patience, or None to keep the default.
+        name: Run folder name under project.
+        project: Parent folder of the run. Required.
+        yolo_cli: YOLO executable path or command.
+        save_period: Save a checkpoint every N epochs.
+
+    Returns:
+        list[str]: Arguments for subprocess.Popen.
+    """
+    if not project:
+        raise ValueError("project must be given")
+
+    cmd = [
+        yolo_cli,
+        task, "train",
+        f"data={data}",
+        f"model={model}",
+        f"imgsz={int(imgsz)}",
+        f"epochs={int(epochs)}",
+        f"batch={int(batch)}",
+        f"lr0={lr0}",
+        f"device={device}",
+    ]
+    if seed is not None:
+        cmd.append(f"seed={int(seed)}")
+    if patience is not None:
+        cmd.append(f"patience={int(patience)}")
+    cmd += [
+        f"save_period={int(save_period)}",
+        f"project={project}",
+        f"name={name}",
+    ]
+    return cmd
 
 class YoloTrainer:
     """
@@ -76,6 +129,16 @@ class YoloTrainer:
     def update_log(self, log_text):
         return log_text
 
+    def _make_train_cmd(self, task, data_yaml, model_pt, imgsz, epochs, batch, lr0, device_str):
+        """Resolve UI inputs the same way as before, then build the command."""
+        data_abs = data_yaml if os.path.isabs(data_yaml) else os.path.join(self.project_root, data_yaml)
+        model_arg = model_pt.strip() if model_pt else DEFAULT_TRAIN_MODEL
+        return build_train_cmd(
+            task, data_abs, model_arg, imgsz, epochs, batch, lr0, device_str,
+            project=os.path.join(self.project_root, "runs", task),
+            yolo_cli=self.yolo_cli,
+        )
+
     def start_train(self, task, data_yaml, model_pt, imgsz, epochs, batch, lr0, device_str="0,1,2,3"):
         """
             [학습 시작]
@@ -112,26 +175,7 @@ class YoloTrainer:
             if self._proc is not None and self._proc.poll() is None:
                 return "이미 학습이 실행 중입니다."
 
-            def norm(p: str) -> str:
-                return p if os.path.isabs(p) else os.path.join(self.project_root, p)
-
-            data_abs = norm(data_yaml)
-            model_arg = model_pt.strip() if model_pt else "yolov8n-seg.pt"
-
-            cmd = [
-                self.yolo_cli,
-                task, "train",
-                f"data={data_abs}",
-                f"model={model_arg}",
-                f"imgsz={int(imgsz)}",
-                f"epochs={int(epochs)}",
-                f"batch={int(batch)}",
-                f"lr0={lr0}",
-                f"device={device_str}",
-                f"save_period=10",
-                f"project={os.path.join(self.project_root, 'runs', task)}",
-                f"name=demo_exp",
-            ]
+            cmd = self._make_train_cmd(task, data_yaml, model_pt, imgsz, epochs, batch, lr0, device_str)
 
             self._proc = subprocess.Popen(cmd, cwd=self.project_root)
 
@@ -163,26 +207,7 @@ class YoloTrainer:
                 yield "이미 학습이 실행 중입니다.", epoch_tick, ""
                 return
 
-            def norm(p: str) -> str:
-                return p if os.path.isabs(p) else os.path.join(self.project_root, p)
-
-            data_abs = norm(data_yaml)
-            model_arg = model_pt.strip() if model_pt else "yolov8n-seg.pt"
-
-            cmd = [
-                self.yolo_cli,
-                task, "train",
-                f"data={data_abs}",
-                f"model={model_arg}",
-                f"imgsz={int(imgsz)}",
-                f"epochs={int(epochs)}",
-                f"batch={int(batch)}",
-                f"lr0={lr0}",
-                f"device={device_str}",
-                f"save_period=10",
-                f"project={os.path.join(self.project_root, 'runs', task)}",
-                f"name=demo_exp",
-            ]
+            cmd = self._make_train_cmd(task, data_yaml, model_pt, imgsz, epochs, batch, lr0, device_str)
 
             log_buf.append(f"[INFO] 학습 시작\n{' '.join(cmd)}\n")
             yield self.update_log("\n".join(log_buf)), epoch_tick, ""
