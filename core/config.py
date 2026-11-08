@@ -85,5 +85,15 @@ DEFAULT_TRAIN_MODEL = os.environ.get("DEFAULT_TRAIN_MODEL", "yolov8n-seg.pt")
 TRAIN_SAVE_PERIOD = int(os.environ.get("TRAIN_SAVE_PERIOD", "10"))
 TRAIN_RUN_NAME = os.environ.get("TRAIN_RUN_NAME", "demo_exp")
 
+
 # ---- HITL simulation experiment (core/hitl_sim.py, experiments/) ----
 HITL_SIM_DIR = os.environ.get("HITL_SIM_DIR", os.path.join(RUNS_DIR, "hitl_sim"))
+
+# ---- Public experiment dataset (Carparts-seg), location given by environment ----
+CARPARTS_ROOT = os.environ.get("CARPARTS_ROOT", "")
+
+# ---- HITL simulation experiment settings ----
+HITL_N_INIT = int(os.environ.get("HITL_N_INIT", "300"))   # labeled images at round 0
+HITL_N_ADD = int(os.environ.get("HITL_N_ADD", "200"))     # images added per round
+HITL_ROUNDS = int(os.environ.get("HITL_ROUNDS", "3"))     # rounds after round 0
+HITL_SEEDS = tuple(int(s) for s in os.environ.get("HITL_SEEDS", "0,1,2").split(","))
