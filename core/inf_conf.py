@@ -452,3 +452,31 @@ def summarize_conf_for_dir(
             df[col] = df[col].round(4)
 
     return df.reset_index(drop=True)
+
+
+def seg_result_to_lines(res) -> list[str]:
+    """Convert one Ultralytics segmentation result to txt lines.
+
+    Line format: "class conf x1 y1 x2 y2 ..." with a normalized polygon.
+    This is the format the inference tab writes and
+    read_conf_from_polygon_txt reads. Polygons with fewer than 3 points
+    are skipped.
+    """
+    if res.masks is None or res.boxes is None:
+        return []
+
+    cls_ids = res.boxes.cls.cpu().numpy().astype(int)
+    confs = res.boxes.conf.cpu().numpy()
+    lines = []
+    for cls, conf, poly in zip(cls_ids, confs, res.masks.xyn):
+        if poly is None or len(poly) < 3:
+            continue
+        coords = " ".join(f"{x:.6f} {y:.6f}" for x, y in poly)
+        lines.append(f"{cls} {conf:.6f} {coords}")
+    return lines
+
+
+def write_seg_txt(res, txt_path: str) -> None:
+    """Write one result to a txt file (an empty file when nothing is detected)."""
+    with open(txt_path, "w") as f:
+        f.write("\n".join(seg_result_to_lines(res)))
