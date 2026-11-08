@@ -15,6 +15,7 @@ import yaml
 
 from core.config import HITL_SIM_DIR, THETA_LOW, THETA_MIN
 from core.curation import image_failure_flag
+from core.inf_conf import write_seg_txt
 
 DONE_NAME = "done.json"
 
@@ -186,3 +187,52 @@ def select_fx(pool, pred_dir, n, theta_low=THETA_LOW, theta_min=THETA_MIN):
         "n_no_det": sum(1 for r in rows if r[3] == 0),
     }
     return sorted(r[2] for r in rows[:n]), info
+
+
+
+def predict_pool(model, images, out_dir, imgsz, conf, iou, device, batch=16):
+    """Predict images with one loaded model and write one txt per image.
+
+    The txt format is the one the inference tab writes, so image_failure_flag
+    can read it. Images that already have a txt are skipped, so an interrupted
+    run can continue. Each txt is written under a temporary name and then
+    renamed, so a stopped run never leaves a half-written file.
+
+    Args:
+        model: A loaded Ultralytics model (anything with a predict() method).
+        images: Image paths to predict. File stems must be unique.
+        out_dir: Folder for the txt files (<image stem>.txt).
+        imgsz, conf, iou, device: Passed to model.predict().
+        batch: Number of images per predict() call.
+
+    Returns:
+        (n_written, n_skipped)
+    """
+    stems = [os.path.splitext(os.path.basename(p))[0] for p in images]
+    if len(set(stems)) != len(stems):
+        raise ValueError("image file stems must be unique")
+    os.makedirs(out_dir, exist_ok=True)
+
+    def txt_of(stem):
+        return os.path.join(out_dir, stem + ".txt")
+
+    todo = [(p, s) for p, s in zip(images, stems) if not os.path.isfile(txt_of(s))]
+    n_written = 0
+    for i in range(0, len(todo), batch):
+        chunk = todo[i:i + batch]
+        results = model.predict(
+            source=[p for p, _ in chunk], imgsz=imgsz, conf=conf, iou=iou,
+            device=device, verbose=False,
+        )
+        if len(results) != len(chunk):
+            raise RuntimeError("predict() returned a different number of results")
+        for (_, stem), res in zip(chunk, results):
+            tmp = txt_of(stem) + ".tmp"
+            write_seg_txt(res, tmp)
+            os.replace(tmp, txt_of(stem))
+            n_written += 1
+
+    missing = [s for s in stems if not os.path.isfile(txt_of(s))]
+    if missing:
+        raise RuntimeError(f"{len(missing)} images have no prediction txt")
+    return n_written, len(images) - len(todo)

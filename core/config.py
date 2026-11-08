@@ -97,3 +97,9 @@ HITL_N_INIT = int(os.environ.get("HITL_N_INIT", "300"))   # labeled images at ro
 HITL_N_ADD = int(os.environ.get("HITL_N_ADD", "200"))     # images added per round
 HITL_ROUNDS = int(os.environ.get("HITL_ROUNDS", "3"))     # rounds after round 0
 HITL_SEEDS = tuple(int(s) for s in os.environ.get("HITL_SEEDS", "0,1,2").split(","))
+
+# ---- Prediction settings for the HITL simulation (inference tab defaults) ----
+HITL_PRED_IMGSZ = int(os.environ.get("HITL_PRED_IMGSZ", "640"))
+HITL_PRED_IOU = float(os.environ.get("HITL_PRED_IOU", "0.5"))
+HITL_PRED_CONF = float(os.environ.get("HITL_PRED_CONF", str(THETA_MIN)))
+HITL_PRED_BATCH = int(os.environ.get("HITL_PRED_BATCH", "16"))
