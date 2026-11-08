@@ -84,3 +84,6 @@ GATE_DEVICE = os.environ.get("GATE_DEVICE", "0")
 DEFAULT_TRAIN_MODEL = os.environ.get("DEFAULT_TRAIN_MODEL", "yolov8n-seg.pt")
 TRAIN_SAVE_PERIOD = int(os.environ.get("TRAIN_SAVE_PERIOD", "10"))
 TRAIN_RUN_NAME = os.environ.get("TRAIN_RUN_NAME", "demo_exp")
+
+# ---- HITL simulation experiment (core/hitl_sim.py, experiments/) ----
+HITL_SIM_DIR = os.environ.get("HITL_SIM_DIR", os.path.join(RUNS_DIR, "hitl_sim"))
