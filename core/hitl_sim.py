@@ -13,7 +13,8 @@ from datetime import datetime
 
 import yaml
 
-from core.config import HITL_SIM_DIR
+from core.config import HITL_SIM_DIR, THETA_LOW, THETA_MIN
+from core.curation import image_failure_flag
 
 DONE_NAME = "done.json"
 
@@ -131,3 +132,57 @@ def write_data_yaml(out_path, root, train_list, names):
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)
+
+
+def select_random(pool, n, seed, k):
+    """Pick n images from the pool at random.
+
+    The same (seed, k) and the same pool always give the same result.
+    """
+    items = sorted(pool)
+    if not 0 < n <= len(items):
+        raise ValueError("n must be between 1 and len(pool)")
+    rng = random.Random(f"select-{seed}-{k}")
+    return sorted(rng.sample(items, n))
+
+
+def select_fx(pool, pred_dir, n, theta_low=THETA_LOW, theta_min=THETA_MIN):
+    """Pick n images by F(x), lowest max confidence first.
+
+    Images with F(x) = 1 come first. A missing or empty txt means no
+    detection and goes to the very front. If fewer than n images have
+    F(x) = 1, the rest is filled with F(x) = 0 images, again lowest max
+    confidence first.
+
+    Args:
+        pool: Image paths that can still be selected.
+        pred_dir: Folder with one prediction txt per image (<stem>.txt).
+        n: Number of images to select.
+        theta_low, theta_min: Thresholds passed to image_failure_flag.
+
+    Returns:
+        (selected, info). selected is a sorted list of image paths.
+        info has pool_size, n_flagged (F(x) = 1 in the whole pool),
+        n_from_flagged, n_filled and n_no_det (no detection in the pool).
+    """
+    items = sorted(pool)
+    if not 0 < n <= len(items):
+        raise ValueError("n must be between 1 and len(pool)")
+    rows = []
+    for path in items:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        flag, max_conf, n_det, _ = image_failure_flag(
+            os.path.join(pred_dir, stem + ".txt"), theta_low, theta_min
+        )
+        conf_key = -1.0 if max_conf is None else max_conf
+        rows.append((1 - flag, conf_key, path, n_det))
+    rows.sort()
+    n_flagged = sum(1 for r in rows if r[0] == 0)
+    info = {
+        "pool_size": len(items),
+        "n_flagged": n_flagged,
+        "n_from_flagged": min(n, n_flagged),
+        "n_filled": max(0, n - n_flagged),
+        "n_no_det": sum(1 for r in rows if r[3] == 0),
+    }
+    return sorted(r[2] for r in rows[:n]), info
