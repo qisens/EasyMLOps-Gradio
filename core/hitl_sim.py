@@ -295,3 +295,13 @@ def append_result_row(csv_path, row):
         if is_new:
             writer.writeheader()
         writer.writerow({k: ("" if row.get(k) is None else row[k]) for k in RESULT_FIELDS})
+
+
+def read_done(run_dir):
+    """Return the content of done.json as a dict, or None if missing or unreadable."""
+    try:
+        with open(os.path.join(run_dir, DONE_NAME), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
