@@ -8,8 +8,11 @@ text, so it can be tested without a GPU.
 import hashlib
 import json
 import os
-
+import random
 from datetime import datetime
+
+import yaml
+
 from core.config import HITL_SIM_DIR
 
 DONE_NAME = "done.json"
@@ -69,3 +72,62 @@ def write_done(run_dir, fingerprint, **extra):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(info, f, indent=1)
     os.replace(tmp, os.path.join(run_dir, DONE_NAME))
+
+
+IMG_EXTS = (".jpg", ".jpeg", ".png", ".bmp")
+
+
+def list_images(root, split):
+    """Return absolute image paths of one split, sorted by name."""
+    folder = os.path.join(os.path.abspath(root), "images", split)
+    names = [n for n in os.listdir(folder) if n.lower().endswith(IMG_EXTS)]
+    return [os.path.join(folder, n) for n in sorted(names)]
+
+
+def split_initial_pool(train_images, seed, n_init):
+    """Pick n_init images with a seeded sample; the rest is the hidden pool.
+
+    The same seed and the same input always give the same result.
+    """
+    items = sorted(train_images)
+    if not 0 < n_init < len(items):
+        raise ValueError("n_init must be between 1 and len(train_images) - 1")
+    picked = set(random.Random(seed).sample(items, n_init))
+    init = [p for p in items if p in picked]
+    pool = [p for p in items if p not in picked]
+    return init, pool
+
+
+def write_list_file(paths, out_path):
+    """Write one image path per line (the list-file format Ultralytics reads)."""
+    if not paths:
+        raise ValueError("paths is empty")
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(paths) + "\n")
+
+
+def load_carparts_names():
+    """Read the class names from the yaml shipped with the installed Ultralytics."""
+    import ultralytics
+
+    path = os.path.join(os.path.dirname(ultralytics.__file__), "cfg", "datasets", "carparts-seg.yaml")
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)["names"]
+
+
+def write_data_yaml(out_path, root, train_list, names):
+    """Write a data.yaml whose train split is a list file.
+
+    val and test use the official folders under root.
+    """
+    cfg = {
+        "path": os.path.abspath(root),
+        "train": os.path.abspath(train_list),
+        "val": "images/val",
+        "test": "images/test",
+        "names": names,
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)
