@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import random
+import csv
 from datetime import datetime
 
 import yaml
@@ -236,3 +237,61 @@ def predict_pool(model, images, out_dir, imgsz, conf, iou, device, batch=16):
     if missing:
         raise RuntimeError(f"{len(missing)} images have no prediction txt")
     return n_written, len(images) - len(todo)
+
+
+RESULT_FIELDS = [
+    "seed", "method", "round", "n_labeled", "n_flagged", "n_filled", "n_no_det",
+    "train_seconds", "val_map", "val_map50", "val_n", "test_map", "test_map50", "test_n",
+]
+
+
+def round_paths(seed, method, k, base=None):
+    """Return every path one (seed, method, round) needs.
+
+    The list file, yaml and predictions live next to the result folder,
+    never inside it. Ultralytics creates the result folder itself and
+    renames it when it already exists.
+    """
+    base = base or HITL_SIM_DIR
+    method_dir = os.path.join(base, str(seed), str(method))
+    inputs = os.path.join(method_dir, "inputs")
+    return {
+        "project": method_dir,
+        "name": f"round_{int(k)}",
+        "run_dir": round_dir(seed, method, k, base),
+        "list_path": os.path.join(inputs, f"round_{int(k)}.txt"),
+        "yaml_path": os.path.join(inputs, f"round_{int(k)}.yaml"),
+        "pred_dir": os.path.join(method_dir, "pred", f"round_{int(k)}", "labels"),
+    }
+
+
+def read_list_file(path):
+    """Read an image list file written by write_list_file."""
+    with open(path, encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
+
+
+def has_result_row(csv_path, seed, method, k):
+    """Return True if the results csv already has a row for (seed, method, round)."""
+    if not os.path.isfile(csv_path):
+        return False
+    key = (str(seed), str(method), str(int(k)))
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        return any((r["seed"], r["method"], r["round"]) == key for r in csv.DictReader(f))
+
+
+def append_result_row(csv_path, row):
+    """Append one row to the results csv. The header is written once.
+
+    None becomes an empty cell. Unknown columns are rejected.
+    """
+    extra = set(row) - set(RESULT_FIELDS)
+    if extra:
+        raise ValueError(f"unknown columns: {sorted(extra)}")
+    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)
+    is_new = not os.path.isfile(csv_path)
+    with open(csv_path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=RESULT_FIELDS)
+        if is_new:
+            writer.writeheader()
+        writer.writerow({k: ("" if row.get(k) is None else row[k]) for k in RESULT_FIELDS})

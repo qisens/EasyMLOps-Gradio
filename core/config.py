@@ -103,3 +103,12 @@ HITL_PRED_IMGSZ = int(os.environ.get("HITL_PRED_IMGSZ", "640"))
 HITL_PRED_IOU = float(os.environ.get("HITL_PRED_IOU", "0.5"))
 HITL_PRED_CONF = float(os.environ.get("HITL_PRED_CONF", str(THETA_MIN)))
 HITL_PRED_BATCH = int(os.environ.get("HITL_PRED_BATCH", "16"))
+
+# ---- Training settings for the HITL simulation ----
+HITL_TRAIN_MODEL = os.environ.get("HITL_TRAIN_MODEL", "yolo11n-seg.pt")
+HITL_EPOCHS = int(os.environ.get("HITL_EPOCHS", "50"))  # provisional, set after the pilot
+HITL_TRAIN_IMGSZ = int(os.environ.get("HITL_TRAIN_IMGSZ", "640"))
+HITL_TRAIN_BATCH = int(os.environ.get("HITL_TRAIN_BATCH", "16"))
+HITL_TRAIN_LR0 = float(os.environ.get("HITL_TRAIN_LR0", "0.001"))
+HITL_DEVICE = os.environ.get("HITL_DEVICE", "0")
+HITL_RESULTS_CSV = os.environ.get("HITL_RESULTS_CSV", os.path.join(HITL_SIM_DIR, "hitl_results.csv"))
