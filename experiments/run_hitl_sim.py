@@ -7,7 +7,19 @@ import argparse
 import os
 import sys
 
-from core.config import CARPARTS_ROOT, HITL_N_INIT, HITL_ROUNDS, HITL_SEEDS
+from core.config import (
+    CARPARTS_ROOT,
+    HITL_DEVICE,
+    HITL_EPOCHS,
+    HITL_N_INIT,
+    HITL_ROUNDS,
+    HITL_SEEDS,
+    HITL_SIM_DIR,
+    HITL_TRAIN_BATCH,
+    HITL_TRAIN_IMGSZ,
+    HITL_TRAIN_LR0,
+    HITL_TRAIN_MODEL,
+)
 from core.hitl_sim import (
     list_fingerprint,
     list_images,
@@ -16,6 +28,7 @@ from core.hitl_sim import (
     run_status,
     split_initial_pool,
 )
+from core.yolo_train import build_train_cmd
 
 # "init" is round 0, shared by both methods of one seed
 METHODS = ("random", "fx")
@@ -28,7 +41,39 @@ def parse_args():
     p.add_argument("--max-round", type=int, default=HITL_ROUNDS)
     p.add_argument("--dry-run", action="store_true",
                    help="print the plan only: no GPU, no files written")
+    p.add_argument("--show-cmd", action="store_true",
+                   help="with --dry-run, also print the training command of rounds that would run")
     return p.parse_args()
+
+
+def make_cmd(seed, method, k):
+    """Build the training command of one round (nothing is run)."""
+    rp = round_paths(seed, method, k)
+    return build_train_cmd(
+        task="segment",
+        data=rp["yaml_path"],
+        model=HITL_TRAIN_MODEL,
+        imgsz=HITL_TRAIN_IMGSZ,
+        epochs=HITL_EPOCHS,
+        batch=HITL_TRAIN_BATCH,
+        lr0=HITL_TRAIN_LR0,
+        device=HITL_DEVICE,
+        seed=seed,
+        name=rp["name"],
+        project=rp["project"],
+    )
+
+
+def mask_arg(arg):
+    """Hide absolute paths: result-folder paths become relative, others a file name."""
+    key, sep, val = arg.partition("=")
+    if not sep or not os.path.isabs(val):
+        return arg
+    if val.startswith(HITL_SIM_DIR):
+        val = os.path.relpath(val, HITL_SIM_DIR)
+    else:
+        val = os.path.basename(val)
+    return f"{key}={val}"
 
 
 def plan_round(seed, method, k, init):
@@ -60,6 +105,8 @@ def main():
             status, known = plan_round(seed, method, k, init)
             note = "" if known else "  (list not made yet)"
             print(f"  {method:6s} round_{k}  {status}{note}")
+            if args.show_cmd and status == "new":
+                print("    " + " ".join(mask_arg(a) for a in make_cmd(seed, method, k)))
 
     if not args.dry_run:
         sys.exit("training is not implemented yet: use --dry-run")
