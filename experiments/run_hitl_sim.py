@@ -3,6 +3,7 @@
 Run from the repository root:
     PYTHONPATH=. python experiments/run_hitl_sim.py --dry-run
 """
+import gc
 import argparse
 import json
 import os
@@ -24,6 +25,10 @@ from core.config import (
     HITL_TRAIN_LR0,
     HITL_TRAIN_MODEL,
     HITL_RESULTS_CSV,
+    HITL_PRED_BATCH,
+    HITL_PRED_CONF,
+    HITL_PRED_IMGSZ,
+    HITL_PRED_IOU,
 )
 from core.hitl_sim import (
     list_fingerprint,
@@ -40,6 +45,8 @@ from core.hitl_sim import (
     write_done,
     append_result_row,
     has_result_row,
+    predict_pool,
+    select_fx,
 )
 from core.yolo_train import build_train_cmd
 
@@ -106,6 +113,25 @@ def prepare_init(seed, init):
     return rp, "written"
 
 
+def predict_remaining(weights, remaining, out_dir):
+    """Predict the unlabeled images with a trained model and free the GPU afterwards."""
+    from ultralytics import YOLO  # lazy: keeps this script importable without a GPU
+
+    model = YOLO(str(weights))
+    n_written, n_skipped = predict_pool(
+        model, remaining, out_dir, HITL_PRED_IMGSZ, HITL_PRED_CONF,
+        HITL_PRED_IOU, HITL_DEVICE, batch=HITL_PRED_BATCH,
+    )
+    print(f"  predicted {n_written} images ({n_skipped} reused)")
+    del model
+    gc.collect()
+    try:
+        import torch
+        torch.cuda.empty_cache()
+    except ImportError:
+        pass
+
+
 def prepare_round(seed, method, k, pool):
     """Make the train list and data yaml of round k (k >= 1) from the previous round.
 
@@ -125,8 +151,15 @@ def prepare_round(seed, method, k, pool):
     remaining = [p for p in pool if p not in taken]
     if method == "random":
         chosen, info = select_random(remaining, HITL_N_ADD, seed, k), {}
+    elif method == "fx":
+        prev_run = round_paths(seed, prev_method, prev_k)["run_dir"]
+        weights = os.path.join(prev_run, "weights", "best.pt")
+        if not os.path.isfile(weights):
+            sys.exit(f"fx round_{k}: model of round_{prev_k} is missing, train it first")
+        predict_remaining(weights, remaining, rp["pred_dir"])
+        chosen, info = select_fx(remaining, rp["pred_dir"], HITL_N_ADD)
     else:
-        sys.exit(f"{method} selection needs a trained model: not implemented yet")
+        sys.exit(f"unknown method: {method}")
     os.makedirs(os.path.dirname(rp["list_path"]), exist_ok=True)
     write_data_yaml(rp["yaml_path"], CARPARTS_ROOT, rp["list_path"], load_carparts_names())
     with open(info_path, "w", encoding="utf-8") as f:
@@ -163,7 +196,7 @@ def train_round(seed, method, k, fingerprint, n_labeled):
     return read_done(rp["run_dir"])
 
 
-def record_round(seed, method, k, done):
+def record_round(seed, method, k, done, info=None):
     """Evaluate the finished round on val and test, then append one CSV row."""
     if has_result_row(HITL_RESULTS_CSV, seed, method, k):
         print(f"  {method} round_{k}: result row exists, skipped")
@@ -180,6 +213,9 @@ def record_round(seed, method, k, done):
         row[f"{split}_map"] = res["map"]
         row[f"{split}_map50"] = res["map50"]
         row[f"{split}_n"] = res["n_images"]
+    for key in ("n_flagged", "n_filled", "n_no_det"):
+        if info and key in info:
+            row[key] = info[key]
     os.makedirs(os.path.dirname(HITL_RESULTS_CSV), exist_ok=True)
     append_result_row(HITL_RESULTS_CSV, row)
     print(f"  {method} round_{k}: val mAP {row['val_map']:.4f}, test mAP {row['test_map']:.4f}")
@@ -233,14 +269,11 @@ def main():
         done = train_round(seed, "init", 0, list_fingerprint(init), len(init))
         record_round(seed, "init", 0, done)
         for method in args.methods:
-            if method == "fx":
-                print("  fx rounds are not implemented yet: skipped")
-                continue
             for k in range(1, args.max_round + 1):
-                rp, _ = prepare_round(seed, method, k, pool)
+                rp, info = prepare_round(seed, method, k, pool)
                 lst = read_list_file(rp["list_path"])
                 done = train_round(seed, method, k, list_fingerprint(lst), len(lst))
-                record_round(seed, method, k, done)
+                record_round(seed, method, k, done, info)
 
 
 if __name__ == "__main__":
