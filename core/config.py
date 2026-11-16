@@ -106,7 +106,7 @@ HITL_PRED_BATCH = int(os.environ.get("HITL_PRED_BATCH", "16"))
 
 # ---- Training settings for the HITL simulation ----
 HITL_TRAIN_MODEL = os.environ.get("HITL_TRAIN_MODEL", "yolo11n-seg.pt")
-HITL_EPOCHS = int(os.environ.get("HITL_EPOCHS", "50"))  # provisional, set after the pilot
+HITL_EPOCHS = int(os.environ.get("HITL_EPOCHS", "100"))  # fixed budget, chosen by the round 0 pilot (50 vs 100)
 HITL_TRAIN_IMGSZ = int(os.environ.get("HITL_TRAIN_IMGSZ", "640"))
 HITL_TRAIN_BATCH = int(os.environ.get("HITL_TRAIN_BATCH", "16"))
 HITL_TRAIN_LR0 = float(os.environ.get("HITL_TRAIN_LR0", "0.001"))
