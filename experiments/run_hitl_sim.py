@@ -4,6 +4,7 @@ Run from the repository root:
     PYTHONPATH=. python experiments/run_hitl_sim.py --dry-run
 """
 import argparse
+import json
 import os
 import sys
 import subprocess
@@ -13,6 +14,7 @@ from core.config import (
     CARPARTS_ROOT,
     HITL_DEVICE,
     HITL_EPOCHS,
+    HITL_N_ADD,
     HITL_N_INIT,
     HITL_ROUNDS,
     HITL_SEEDS,
@@ -30,6 +32,7 @@ from core.hitl_sim import (
     round_paths,
     run_status,
     split_initial_pool,
+    select_random,
     load_carparts_names,
     write_data_yaml,
     write_list_file,
@@ -101,6 +104,35 @@ def prepare_init(seed, init):
     write_list_file(init, rp["list_path"])
     write_data_yaml(rp["yaml_path"], CARPARTS_ROOT, rp["list_path"], load_carparts_names())
     return rp, "written"
+
+
+def prepare_round(seed, method, k, pool):
+    """Make the train list and data yaml of round k (k >= 1) from the previous round.
+
+    An existing list file is kept as is (resume): the selection is never redone.
+    """
+    rp = round_paths(seed, method, k)
+    info_path = os.path.splitext(rp["list_path"])[0] + ".info.json"
+    if os.path.isfile(rp["list_path"]):
+        info = {}
+        if os.path.isfile(info_path):
+            with open(info_path, encoding="utf-8") as f:
+                info = json.load(f)
+        return rp, info
+    prev_method, prev_k = ("init", 0) if k == 1 else (method, k - 1)
+    labeled = read_list_file(round_paths(seed, prev_method, prev_k)["list_path"])
+    taken = set(labeled)
+    remaining = [p for p in pool if p not in taken]
+    if method == "random":
+        chosen, info = select_random(remaining, HITL_N_ADD, seed, k), {}
+    else:
+        sys.exit(f"{method} selection needs a trained model: not implemented yet")
+    os.makedirs(os.path.dirname(rp["list_path"]), exist_ok=True)
+    write_data_yaml(rp["yaml_path"], CARPARTS_ROOT, rp["list_path"], load_carparts_names())
+    with open(info_path, "w", encoding="utf-8") as f:
+        json.dump(info, f)
+    write_list_file(sorted(labeled + chosen), rp["list_path"])  # last: marks the round as selected
+    return rp, info
 
 
 def train_round(seed, method, k, fingerprint, n_labeled):
@@ -185,12 +217,19 @@ def main():
             if args.show_cmd and status == "new":
                 print("    " + " ".join(mask_arg(a) for a in make_cmd(seed, method, k)))
 
-    if args.prepare_only and not args.dry_run:
+        if args.dry_run:
+            continue
         rp, how = prepare_init(seed, init)
-        print(f"  round_0 inputs {how}: {len(read_list_file(rp['list_path']))} images")
-
-    if not args.dry_run and not args.prepare_only:
-        prepare_init(seed, init)
+        if args.prepare_only:
+            print(f"  round_0 inputs {how}: {len(read_list_file(rp['list_path']))} images")
+            for method in args.methods:
+                if method == "fx":
+                    print("  fx rounds need trained models: skipped")
+                    continue
+                for k in range(1, args.max_round + 1):
+                    rp, _ = prepare_round(seed, method, k, pool)
+                    print(f"  {method} round_{k} list: {len(read_list_file(rp['list_path']))} images")
+            continue
         done = train_round(seed, "init", 0, list_fingerprint(init), len(init))
         record_round(seed, "init", 0, done)
 
