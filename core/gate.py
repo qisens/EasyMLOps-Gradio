@@ -17,7 +17,7 @@ def gate_decision(map_new, map_old, delta):
     """Pass only if the new model beats the old one by more than delta"""
     return map_new > map_old + delta
 
-def evaluate(weights, data_yaml, split="test", device=None):
+def evaluate(weights, data_yaml, split="test", device=None, project=None):
     """Evaluate weights on one split with a fixed protocol (batch=1, fp32)
 
     Returns a dict: mask mAP50-95 ("map"), mask mAP50 ("map50"),
@@ -32,6 +32,9 @@ def evaluate(weights, data_yaml, split="test", device=None):
         # Images Ultralytics really evaluated (corrupt ones are excluded)
         seen["n"] = int(validator.seen)
 
+    # Optional: keep the validation output under a given project folder
+    extra = {"project": str(project), "name": split, "exist_ok": True} if project else {}
+
     model = YOLO(str(weights))
     model.add_callback("on_val_end", _grab_seen)
     metrics = model.val(
@@ -42,6 +45,7 @@ def evaluate(weights, data_yaml, split="test", device=None):
         device=GATE_DEVICE if device is None else device,
         plots=False,
         verbose=False,
+        **extra,
     )
     return {
         "map": float(metrics.seg.map),
