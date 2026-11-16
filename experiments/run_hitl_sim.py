@@ -6,6 +6,8 @@ Run from the repository root:
 import argparse
 import os
 import sys
+import subprocess
+import time
 
 from core.config import (
     CARPARTS_ROOT,
@@ -27,6 +29,11 @@ from core.hitl_sim import (
     round_paths,
     run_status,
     split_initial_pool,
+    load_carparts_names,
+    write_data_yaml,
+    write_list_file,
+    read_done,
+    write_done,
 )
 from core.yolo_train import build_train_cmd
 
@@ -43,6 +50,8 @@ def parse_args():
                    help="print the plan only: no GPU, no files written")
     p.add_argument("--show-cmd", action="store_true",
                    help="with --dry-run, also print the training command of rounds that would run")
+    p.add_argument("--prepare-only", action="store_true",
+                   help="write the round_0 list file and data yaml, then stop (no training)")
     return p.parse_args()
 
 
@@ -74,6 +83,47 @@ def mask_arg(arg):
     else:
         val = os.path.basename(val)
     return f"{key}={val}"
+
+
+def prepare_init(seed, init):
+    """Write the round_0 list file and data yaml; never overwrite a different list."""
+    rp = round_paths(seed, "init", 0)
+    if os.path.isfile(rp["list_path"]):
+        if read_list_file(rp["list_path"]) != init:
+            sys.exit("round_0 list differs from the current split: stop")
+        return rp, "kept"
+    os.makedirs(os.path.dirname(rp["list_path"]), exist_ok=True)
+    write_list_file(init, rp["list_path"])
+    write_data_yaml(rp["yaml_path"], CARPARTS_ROOT, rp["list_path"], load_carparts_names())
+    return rp, "written"
+
+
+def train_round(seed, method, k, fingerprint, n_labeled):
+    """Train one round with the platform's command; skip rounds that are done."""
+    rp = round_paths(seed, method, k)
+    status = run_status(rp["run_dir"], fingerprint)
+    if status == "done":
+        done = read_done(rp["run_dir"])
+        if done.get("epochs") != HITL_EPOCHS:
+            sys.exit(f"{method} round_{k}: finished with other epochs, stop")
+        print(f"  {method} round_{k}: already done, skipped")
+        return done
+    if status != "new":
+        sys.exit(f"{method} round_{k} is {status}: check the folder by hand, nothing was deleted")
+    log_path = os.path.splitext(rp["list_path"])[0] + ".log"
+    start = time.time()
+    with open(log_path, "w", encoding="utf-8") as log:
+        code = subprocess.run(
+            make_cmd(seed, method, k), stdout=log, stderr=subprocess.STDOUT
+        ).returncode
+    if code != 0:
+        sys.exit(f"{method} round_{k}: training failed (exit {code}), see the .log file")
+    write_done(
+        rp["run_dir"], fingerprint, seed=seed, method=method, round=k,
+        n_labeled=n_labeled, epochs=HITL_EPOCHS,
+        train_seconds=round(time.time() - start, 1),
+    )
+    return read_done(rp["run_dir"])
 
 
 def plan_round(seed, method, k, init):
@@ -108,8 +158,16 @@ def main():
             if args.show_cmd and status == "new":
                 print("    " + " ".join(mask_arg(a) for a in make_cmd(seed, method, k)))
 
-    if not args.dry_run:
-        sys.exit("training is not implemented yet: use --dry-run")
+    if args.prepare_only and not args.dry_run:
+        rp, how = prepare_init(seed, init)
+        print(f"  round_0 inputs {how}: {len(read_list_file(rp['list_path']))} images")
+
+    if not args.dry_run and not args.prepare_only:
+        prepare_init(seed, init)
+        train_round(seed, "init", 0, list_fingerprint(init), len(init))
+
+    if not args.dry_run and not args.prepare_only:
+        print("rounds 1 and later are not implemented yet")
 
 
 if __name__ == "__main__":
