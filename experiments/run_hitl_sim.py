@@ -21,6 +21,7 @@ from core.config import (
     HITL_TRAIN_IMGSZ,
     HITL_TRAIN_LR0,
     HITL_TRAIN_MODEL,
+    HITL_RESULTS_CSV,
 )
 from core.hitl_sim import (
     list_fingerprint,
@@ -34,8 +35,12 @@ from core.hitl_sim import (
     write_list_file,
     read_done,
     write_done,
+    append_result_row,
+    has_result_row,
 )
 from core.yolo_train import build_train_cmd
+
+from core.gate import evaluate
 
 # "init" is round 0, shared by both methods of one seed
 METHODS = ("random", "fx")
@@ -126,6 +131,28 @@ def train_round(seed, method, k, fingerprint, n_labeled):
     return read_done(rp["run_dir"])
 
 
+def record_round(seed, method, k, done):
+    """Evaluate the finished round on val and test, then append one CSV row."""
+    if has_result_row(HITL_RESULTS_CSV, seed, method, k):
+        print(f"  {method} round_{k}: result row exists, skipped")
+        return
+    rp = round_paths(seed, method, k)
+    weights = os.path.join(rp["run_dir"], "weights", "best.pt")
+    row = {
+        "seed": seed, "method": method, "round": k,
+        "n_labeled": done["n_labeled"], "train_seconds": done["train_seconds"],
+    }
+    for split in ("val", "test"):
+        res = evaluate(weights, rp["yaml_path"], split,
+                       project=os.path.join(rp["run_dir"], "eval"))
+        row[f"{split}_map"] = res["map"]
+        row[f"{split}_map50"] = res["map50"]
+        row[f"{split}_n"] = res["n_images"]
+    os.makedirs(os.path.dirname(HITL_RESULTS_CSV), exist_ok=True)
+    append_result_row(HITL_RESULTS_CSV, row)
+    print(f"  {method} round_{k}: val mAP {row['val_map']:.4f}, test mAP {row['test_map']:.4f}")
+
+
 def plan_round(seed, method, k, init):
     """Return (status, list_known) for one round without touching the GPU."""
     rp = round_paths(seed, method, k)
@@ -164,7 +191,8 @@ def main():
 
     if not args.dry_run and not args.prepare_only:
         prepare_init(seed, init)
-        train_round(seed, "init", 0, list_fingerprint(init), len(init))
+        done = train_round(seed, "init", 0, list_fingerprint(init), len(init))
+        record_round(seed, "init", 0, done)
 
     if not args.dry_run and not args.prepare_only:
         print("rounds 1 and later are not implemented yet")
