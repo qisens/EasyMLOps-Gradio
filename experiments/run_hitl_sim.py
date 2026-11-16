@@ -232,9 +232,15 @@ def main():
             continue
         done = train_round(seed, "init", 0, list_fingerprint(init), len(init))
         record_round(seed, "init", 0, done)
-
-    if not args.dry_run and not args.prepare_only:
-        print("rounds 1 and later are not implemented yet")
+        for method in args.methods:
+            if method == "fx":
+                print("  fx rounds are not implemented yet: skipped")
+                continue
+            for k in range(1, args.max_round + 1):
+                rp, _ = prepare_round(seed, method, k, pool)
+                lst = read_list_file(rp["list_path"])
+                done = train_round(seed, method, k, list_fingerprint(lst), len(lst))
+                record_round(seed, method, k, done)
 
 
 if __name__ == "__main__":
