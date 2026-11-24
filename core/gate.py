@@ -17,6 +17,19 @@ def gate_decision(map_new, map_old, delta):
     """Pass only if the new model beats the old one by more than delta"""
     return map_new > map_old + delta
 
+
+def delta_from_spread(values):
+    """Return max - min of 'values' as the gate margin (delta)
+
+    Intended input: round 0 test mAP of the same setup across seeds
+    Needs at least two values, because one value has no spread
+    """
+    values = [float(v) for v in values]
+    if len(values) < 2:
+        raise ValueError("need at least two values to measure the spread")
+    return max(values) - min(values)
+
+
 def evaluate(weights, data_yaml, split="test", device=None, project=None):
     """Evaluate weights on one split with a fixed protocol (batch=1, fp32)
 
