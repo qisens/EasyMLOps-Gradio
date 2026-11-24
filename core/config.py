@@ -112,3 +112,12 @@ HITL_TRAIN_BATCH = int(os.environ.get("HITL_TRAIN_BATCH", "16"))
 HITL_TRAIN_LR0 = float(os.environ.get("HITL_TRAIN_LR0", "0.001"))
 HITL_DEVICE = os.environ.get("HITL_DEVICE", "0")
 HITL_RESULTS_CSV = os.environ.get("HITL_RESULTS_CSV", os.path.join(HITL_SIM_DIR, "hitl_results.csv"))
+
+# Experiment B (gate): per-chain state folders and the result CSV
+HITL_GATE_CHAIN_DIRNAME = "gate_chain"      # candidate = round k, deployed = round k-1
+HITL_GATE_CONTROL_DIRNAME = "gate_control"  # swapped pair: candidate = round k-1, deployed = round k
+HITL_GATE_RESULTS_CSV = os.environ.get(
+    "HITL_GATE_RESULTS_CSV", os.path.join(HITL_SIM_DIR, "gate_results.csv"))
+
+# Delta sensitivity sweep, as multiples of the round 0 spread (experiment B)
+HITL_DELTA_SWEEP_FACTORS = (0.0, 0.5, 1.0, 1.5, 2.0)
