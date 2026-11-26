@@ -4,6 +4,9 @@ import os
 
 from core.config import GATE_DIR
 from core.gate import read_deployed, write_deployed, run_gate
+from core.file_browser import list_dir, join_path, parent_dir, filter_files, MODEL_EXTS
+
+YAML_EXTS = (".yaml", ".yml")
 
 
 def deployed_text(gate_dir=GATE_DIR):
@@ -40,3 +43,24 @@ def run_gate_panel(new_weights, data_yaml, split, delta, gate_dir=GATE_DIR):
            f"새 모델 mask mAP50-95: {res['map_new']:.4f}\n"
            f"차이: {diff:+.4f} (기준 δ = {res['delta']:.4f})")
     return msg, deployed_text(gate_dir)
+
+
+def browse(path, exts):
+    """List one folder. Returns (path, folder names, file names filtered by exts)."""
+    cur, dirs, files = list_dir(path)
+    return cur, dirs, filter_files(files, exts)
+
+
+def enter_folder(path, name, exts):
+    """Go into the chosen sub folder; an empty name only refreshes the list."""
+    return browse(join_path(path, name) if name else path, exts)
+
+
+def go_up(path, exts):
+    """Go to the parent folder."""
+    return browse(parent_dir(path), exts)
+
+
+def pick_file(path, name):
+    """Return the full path of the chosen file, or empty text."""
+    return os.path.join(path, name) if path and name else ""
