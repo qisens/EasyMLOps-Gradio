@@ -1,8 +1,9 @@
 # ui/tabs/tab5_gate.py
 """Deployment gate panel: thin wiring over core.gate."""
 import os
+import gradio as gr
 
-from core.config import GATE_DIR
+from core.config import GATE_DELTA, GATE_DIR
 from core.gate import read_deployed, write_deployed, run_gate
 from core.file_browser import list_dir, join_path, parent_dir, filter_files, MODEL_EXTS
 
@@ -64,3 +65,54 @@ def go_up(path, exts):
 def pick_file(path, name):
     """Return the full path of the chosen file, or empty text."""
     return os.path.join(path, name) if path and name else ""
+
+
+def _file_picker(title, start_dir, exts):
+    """Folder-by-folder file picker. Returns the textbox that holds the chosen path."""
+    gr.Markdown(f"#### {title}")
+    cur0, dirs0, files0 = browse(start_dir, exts)
+    cur = gr.Textbox(label="현재 경로", value=cur0)
+    with gr.Row():
+        btn_up = gr.Button("상위 폴더")
+        btn_refresh = gr.Button("새로고침")
+    dirs = gr.Dropdown(label="폴더", choices=dirs0, interactive=True)
+    files = gr.Dropdown(label="파일", choices=files0, interactive=True)
+    chosen = gr.Textbox(label="선택된 파일 경로", interactive=False)
+
+    def _to_updates(result):
+        path, d, f = result
+        return path, gr.update(choices=d, value=None), gr.update(choices=f, value=None)
+
+    outs = [cur, dirs, files]
+    btn_refresh.click(lambda p: _to_updates(browse(p, exts)), [cur], outs)
+    btn_up.click(lambda p: _to_updates(go_up(p, exts)), [cur], outs)
+    dirs.change(lambda p, n: _to_updates(enter_folder(p, n, exts)), [cur, dirs], outs)
+    files.change(pick_file, [cur, files], [chosen])
+    return chosen
+
+
+def build_gate_tab(default_model_dir, default_yaml_dir):
+    """Build the deployment gate panel inside the current Gradio context."""
+    gr.Markdown(
+        "### 배포 게이트\n"
+        "새 모델이 현재 배포 모델보다 기준(δ) 이상 좋아졌을 때만 배포 모델로 교체합니다."
+    )
+    with gr.Row():
+        with gr.Column(scale=1):
+            gr.Markdown("### 1단계: 배포 모델 지정")
+            deployed_box = gr.Textbox(label="현재 배포 모델", value=deployed_text(), interactive=False)
+            base_w = _file_picker("배포 모델 선택 (.pt)", default_model_dir, MODEL_EXTS)
+            btn_assign = gr.Button("이 모델을 배포 모델로 지정")
+            assign_msg = gr.Textbox(label="지정 결과", interactive=False)
+        with gr.Column(scale=1):
+            gr.Markdown("### 2단계: 새 모델 판정")
+            new_w = _file_picker("새 모델 선택 (.pt)", default_model_dir, MODEL_EXTS)
+            data_yaml = _file_picker("평가 데이터 yaml 선택", default_yaml_dir, YAML_EXTS)
+            with gr.Row():
+                split = gr.Radio(["test", "val"], value="test", label="평가 분할")
+                delta = gr.Number(label="기준 δ", value=GATE_DELTA)
+            btn_run = gr.Button("게이트 판정", variant="primary")
+            result = gr.Textbox(label="판정 결과", lines=5, interactive=False)
+
+    btn_assign.click(assign_baseline, [base_w], [assign_msg, deployed_box])
+    btn_run.click(run_gate_panel, [new_w, data_yaml, split, delta], [result, deployed_box])

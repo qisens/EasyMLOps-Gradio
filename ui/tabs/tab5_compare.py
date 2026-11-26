@@ -5,6 +5,7 @@ import pandas as pd
 from core.config import PROJECT_ROOT, RUNS_DIR
 from core.file_browser import list_dir, join_path, parent_dir, filter_files, IMAGE_EXTS, MODEL_EXTS
 from core.inf_conf import compare_infer_two_models, summarize_conf_for_dir
+from ui.tabs.tab5_gate import build_gate_tab
 
 
 def build_single_img_compare_tab(
@@ -545,4 +546,10 @@ def build_tab5_compare():
                 build_dir_compare_tab(
                     default_img_dir=PROJECT_ROOT,
                     default_model_dir=RUNS_DIR,
+                )
+
+            with gr.TabItem("Deployment Gate"):
+                build_gate_tab(
+                    default_model_dir=RUNS_DIR,
+                    default_yaml_dir=PROJECT_ROOT,
                 )
