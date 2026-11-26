@@ -14,8 +14,9 @@ import tempfile
 import time
 from pathlib import Path
 from core.inf_conf import collect_daily_confidence
-from core.config import LABELING_DEST_ROOT, FAILURE_LIST_DIR, THETA_LOW, THETA_MIN
+from core.config import LABELING_DEST_ROOT, FAILURE_LIST_DIR, THETA_LOW, THETA_MIN, THETA_CONF
 from core.curation import list_failure_images, failure_stems_by_date
+
 COPY_MODE_ALL = "날짜 전체"
 COPY_MODE_FAILURE = "저신뢰/미검출 이미지만"
 
@@ -222,7 +223,7 @@ def build_perf_monitor_tab(default_root: str):
 
             gr.Markdown("### 저성능 날짜 선별 및 라벨링 데이터셋 복사")
 
-            mean_threshold = gr.Number(label="저성능 기준 (일자 mean conf ≤)", value=0.8)
+            mean_threshold = gr.Number(label="저성능 기준 (일자 mean conf ≤)", value=THETA_CONF)
 
             copy_mode = gr.Radio(
                 choices=[COPY_MODE_ALL, COPY_MODE_FAILURE],

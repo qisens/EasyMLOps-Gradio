@@ -52,7 +52,7 @@ LABELING_DEST_ROOT = os.path.join(PROJECT_ROOT, "tab6_datasets_for_labeling")
 #  Curation thresholds (F(x) selection)
 # - single source of truth: change here only
 # =============================
-THETA_CONF = 0.50   # reserved
+THETA_CONF = 0.50   # day-level mean confidence threshold (UI default)
 THETA_LOW  = 0.30    # F(x)=1 if max conf of an image < THETA_LOW
 THETA_MIN  = 0.25    # F(x)=1 if no detection has conf >= THETA_MIN
 
