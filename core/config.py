@@ -74,9 +74,12 @@ LABEL_COORD_TOL = float(os.environ.get("LABEL_COORD_TOL", 0.01))
 
 
 # gate (tab5): deployment gate between a new model and the deployed model
-# TEMPORARY: GATE_DELTA is a placeholder (draft value) until experiment B fixes it
 # from seed-to-seed spread of the initial model and evaluation-procedure variation.
-GATE_DELTA  = float(os.environ.get("GATE_DELTA", 0.015))
+# Gate margin: range of the round 0 test mask mAP50-95 over seeds 0-2 (experiment B)
+GATE_DELTA  = float(os.environ.get("GATE_DELTA", 0.017261))
+# Superseded draft margin, kept only as one row of the delta sensitivity table
+GATE_DELTA_DRAFT = 0.015
+
 GATE_DIR    = os.environ.get("GATE_DIR", os.path.join(PROJECT_ROOT, "tab5_gate"))
 GATE_DEVICE = os.environ.get("GATE_DEVICE", "0")
 
