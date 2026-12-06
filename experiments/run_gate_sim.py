@@ -89,7 +89,7 @@ def run_chain(seed, method, delta, table, gate_dir):
 
 
 # 연쇄와 대조군, 연쇄 통과 시 배포 모델 변경
-# 대조군은 배ㅍ초 모델을 round k로 재지정한 뒤 round k-1을 후보로 냄
+# 대조군은 배포 모델을 round k로 재지정한 뒤 round k-1을 후보로 냄
 def run_control(seed, method, delta, table, gate_dir):
     """Swapped pair: candidate = round k-1, deployed = round k"""
     rows = []

@@ -1,7 +1,8 @@
-"""Summarize Experiments A and B: paper numbers computed from the result CSVs"""
+"""Summarize Experiments A and B from the result CSVs (test-based delta).
+The gate numbers reported in the paper use the validation split: see summarize_val_gate.py"""
 import csv
 
-from core.config import (GATE_DELTA_DRAFT, HITL_DELTA_SWEEP_FACTORS, HITL_GATE_RESULTS_CSV,
+from core.config import (HITL_DELTA_SWEEP_FACTORS, HITL_GATE_RESULTS_CSV,
                          HITL_RESULTS_CSV, HITL_ROUNDS, HITL_SEEDS)
 from core.gate import delta_from_spread
 from core.hitl_stats import mean_std, paired_diffs, simulate_chain, simulate_control
@@ -76,7 +77,6 @@ def check_replay(table, rows, delta):
 
 def sweep(table, delta):
     entries = [(f"x{f:g} delta", f * delta) for f in HITL_DELTA_SWEEP_FACTORS]
-    entries.append(("draft GATE_DELTA", GATE_DELTA_DRAFT))
     print("Delta sensitivity (replay from the Experiment A CSV)")
     for label, d in entries:
         chain_pass = control_pass = total = 0

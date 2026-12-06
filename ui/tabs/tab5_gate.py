@@ -109,7 +109,7 @@ def build_gate_tab(default_model_dir, default_yaml_dir):
             new_w = _file_picker("새 모델 선택 (.pt)", default_model_dir, MODEL_EXTS)
             data_yaml = _file_picker("평가 데이터 yaml 선택", default_yaml_dir, YAML_EXTS)
             with gr.Row():
-                split = gr.Radio(["test", "val"], value="test", label="평가 분할")
+                split = gr.Radio(["test", "val"], value="val", label="평가 분할")
                 delta = gr.Number(label="기준 δ", value=GATE_DELTA)
             btn_run = gr.Button("게이트 판정", variant="primary")
             result = gr.Textbox(label="판정 결과", lines=5, interactive=False)

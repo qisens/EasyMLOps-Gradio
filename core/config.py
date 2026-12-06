@@ -62,7 +62,7 @@ FAILURE_LIST_DIR = os.environ.get(
     os.path.join(PROJECT_ROOT, "tab6_failure_lists"),
 )
 
-# label_repot.csv output dir (contains company file names -> keep out of git)
+# label_report.csv output dir (contains company file names -> keep out of git)
 LABEL_REPORT_DIR = os.environ.get(
     "LABEL_REPORT_DIR",
     os.path.join(PROJECT_ROOT, "tab2_label_reports"),
@@ -75,10 +75,8 @@ LABEL_COORD_TOL = float(os.environ.get("LABEL_COORD_TOL", 0.01))
 
 # gate (tab5): deployment gate between a new model and the deployed model
 # from seed-to-seed spread of the initial model and evaluation-procedure variation.
-# Gate margin: range of the round 0 test mask mAP50-95 over seeds 0-2 (experiment B)
-GATE_DELTA  = float(os.environ.get("GATE_DELTA", 0.017261))
-# Superseded draft margin, kept only as one row of the delta sensitivity table
-GATE_DELTA_DRAFT = 0.015
+# Gate margin: range of round-0 validation mask mAP50-95 over seeds 0-2 (Carparts-seg)
+GATE_DELTA = float(os.environ.get("GATE_DELTA", 0.026310))
 
 GATE_DIR    = os.environ.get("GATE_DIR", os.path.join(PROJECT_ROOT, "tab5_gate"))
 GATE_DEVICE = os.environ.get("GATE_DEVICE", "0")

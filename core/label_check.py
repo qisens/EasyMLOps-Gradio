@@ -16,7 +16,7 @@ from core.config import LABEL_REPORT_DIR, LABEL_COORD_TOL
 STATUSES = ("clean", "empty", "degenerate", "hard_bad")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 # Statuses skipped when "exclude bad images" is on.
-# degenerate is kept: Ultralytics loads those files without error (verified on v5).
+# degenerate is kept: Ultralytics loads those files without error (verified on an operational dataset).
 EXCLUDE_STATUSES = ("hard_bad",)
 
 

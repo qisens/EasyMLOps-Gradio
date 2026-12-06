@@ -43,3 +43,34 @@ def simulate_control(map_init, map_rounds, delta):
     """
     maps = [map_init] + list(map_rounds)
     return [bool(gate_decision(maps[k - 1], maps[k], delta)) for k in range(1, len(maps))]
+
+
+def replay_chain(map_init, map_rounds, delta):
+    """Replay the chain without a GPU and keep the numbers behind each decision
+
+    Same rule as simulate_chain: candidate = round k, deployed = best promoted so far
+    Returns (rows, deployed_round): one dict per round with map_old, map_new, diff, passed,
+    and the round of the model deployed at the end (0 = the round 0 model)
+    """
+    deployed, deployed_round = map_init, 0
+    rows = []
+    for k, m in enumerate(map_rounds, start=1):
+        ok = bool(gate_decision(m, deployed, delta))
+        rows.append({"map_old": deployed, "map_new": m, "diff": m - deployed, "passed": ok})
+        if ok:
+            deployed, deployed_round = m, k
+    return rows, deployed_round
+
+
+def replay_control(map_init, map_rounds, delta):
+    """Replay the swapped pairs (candidate = round k-1, deployed = round k) with their numbers
+
+    Returns one dict per round with map_old, map_new, diff, passed
+    """
+    maps = [map_init] + list(map_rounds)
+    rows = []
+    for k in range(1, len(maps)):
+        ok = bool(gate_decision(maps[k - 1], maps[k], delta))
+        rows.append({"map_old": maps[k], "map_new": maps[k - 1],
+                     "diff": maps[k - 1] - maps[k], "passed": ok})
+    return rows
